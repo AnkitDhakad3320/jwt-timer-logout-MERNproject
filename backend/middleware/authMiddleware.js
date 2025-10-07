@@ -1,21 +1,32 @@
-const jwt = require('jsonwebtoken');
+const axios = require('axios');
 
-const authMiddleware = (req, res, next) => {
-  const authHeader = req.headers.authorization;
+const API = 'https://dummyjson.com';
 
-  if (!authHeader) return res.status(401).json({ message: 'No token provided' });
+module.exports = async (req, res, next) => {
+  const authHeader = req.headers['authorization'];
+  const token = authHeader && authHeader.startsWith('Bearer ') ? authHeader.split(' ')[1] : null;
 
-  const token = authHeader.split(' ')[1];
-
-  if (!token) return res.status(401).json({ message: 'No token provided' });
+  if (!token) {
+    return res.status(403).json({ message: 'Access token required' });
+  }
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.userId = decoded.id;
+    const response = await axios.get(`${API}/auth/me`, {
+      headers: { 
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      timeout: 10000
+    });
+    
+    req.user = response.data;
+    req.token = token;
     next();
+    
   } catch (error) {
-    return res.status(401).json({ message: 'Invalid token' });
+    res.status(403).json({ 
+      message: 'Invalid or expired token',
+      error: error.response?.data?.message || 'Authentication failed'
+    });
   }
 };
-
-module.exports = authMiddleware;

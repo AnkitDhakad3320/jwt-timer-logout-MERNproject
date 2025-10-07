@@ -3,8 +3,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import Signup from './pages/Signup';
 import Login from './pages/Login';
 import TaskManager from './pages/TaskManager';
-
-const AUTO_LOGOUT_TIME = 30 * 60 * 1000; // 30 minutes
+import SessionManager from './components/SessionManager';
 
 function App() {
   const [user, setUser] = useState(() => {
@@ -15,40 +14,46 @@ function App() {
   const logout = useCallback(() => {
     setUser(null);
     localStorage.removeItem('user');
+    localStorage.removeItem('loginTime');
   }, []);
 
-  useEffect(() => {
-    let timer;
-    const resetTimer = () => {
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => {
-        logout();
-        alert('You have been logged out due to inactivity.');
-      }, AUTO_LOGOUT_TIME);
-    };
+  const setUserAndStore = useCallback((userData) => {
+    setUser(userData);
+    localStorage.setItem('user', JSON.stringify(userData));
+    // Set login timestamp when user logs in
+    localStorage.setItem('loginTime', Date.now().toString());
+  }, []);
 
-    if (user) {
-      window.addEventListener('mousemove', resetTimer);
-      window.addEventListener('keydown', resetTimer);
-      resetTimer();
-    }
-
-    return () => {
-      window.removeEventListener('mousemove', resetTimer);
-      window.removeEventListener('keydown', resetTimer);
-      if (timer) clearTimeout(timer);
-    };
-  }, [user, logout]);
+  const handleExtendSession = useCallback(() => {
+    // This will be called when user clicks "Extend Session"
+    // The actual token refresh logic would go here
+    console.log('Session extended by user');
+  }, []);
 
   return (
-    <Router>
-      <Routes>
-        <Route path="/signup" element={<Signup setUser={setUser} />} />
-        <Route path="/login" element={<Login setUser={setUser} />} />
-        <Route path="/tasks" element={user ? <TaskManager user={user} logout={logout} /> : <Navigate to="/login" />} />
-        <Route path="/" element={<Navigate to={user ? "/tasks" : "/login"} />} />
-      </Routes>
-    </Router>
+    <SessionManager
+      user={user}
+      onLogout={logout}
+      onExtendSession={handleExtendSession}
+    >
+      <Router>
+        <Routes>
+          <Route path="/signup" element={<Signup setUser={setUserAndStore} />} />
+          <Route path="/login" element={<Login setUser={setUserAndStore} />} />
+          <Route 
+            path="/tasks" 
+            element={
+              user?.token ? (
+                <TaskManager user={user} logout={logout} />
+              ) : (
+                <Navigate to="/login" />
+              )
+            } 
+          />
+          <Route path="/" element={<Navigate to={user?.token ? "/tasks" : "/login"} />} />
+        </Routes>
+      </Router>
+    </SessionManager>
   );
 }
 
